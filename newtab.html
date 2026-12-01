@@ -7,12 +7,18 @@
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-<!-- 同步套用外觀設定,避免首次繪製閃爍(必須在其他內容之前) -->
-<script src="js/boot.js"></script>
 
-<!-- SVG 濾鏡:液態玻璃折射鏈 (turbulence → displacement → blur → saturate) -->
+<!-- SVG 濾鏡
+     #fg-liquid:液態透鏡(預設)— 模糊 → 平滑邊緣凸透鏡位移圖(boot.js 產生)→ 飽和
+     #fg-lens  :經典波紋 — turbulence → displacement → blur → saturate -->
 <svg id="fg-defs" width="0" height="0" aria-hidden="true">
   <defs>
+    <filter id="fg-liquid" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
+      <feGaussianBlur id="fg-blur2" in="SourceGraphic" stdDeviation="14" result="bl"/>
+      <feImage id="fg-lensmap" preserveAspectRatio="none" result="map"/>
+      <feDisplacementMap id="fg-disp2" in="bl" in2="map" scale="60" xChannelSelector="R" yChannelSelector="G" result="disp"/>
+      <feColorMatrix in="disp" type="saturate" values="1.5"/>
+    </filter>
     <filter id="fg-lens" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
       <feTurbulence type="fractalNoise" baseFrequency="0.004" numOctaves="1" seed="7" result="n"/>
       <feGaussianBlur in="n" stdDeviation="3" result="nb"/>
@@ -32,6 +38,9 @@
   </div>
   <div id="wp-dim"></div>
 </div>
+
+<!-- 同步套用外觀設定、濾鏡參數與上次的桌布底圖,避免首次繪製閃爍(必須在 #stage 之前) -->
+<script src="js/boot.js"></script>
 
 <!-- 元件舞台 -->
 <main id="stage">
@@ -82,18 +91,31 @@
   </section>
 
   <section class="widget" id="w-search" data-w="search" style="--delay:.18s">
-    <div class="w-inner glass search-box">
+    <div class="w-inner glass search-box" id="searchBox">
       <button class="drag-handle" data-i18n-title="ui.drag">⠿</button>
-      <form id="searchForm" autocomplete="off">
-        <button type="button" id="engineBtn" class="engine-btn" title=""></button>
-        <input id="searchInput" type="text" data-i18n-ph="search.ph" placeholder="搜尋…">
-        <button type="submit" class="search-go" aria-label="search">
-          <svg viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Zm10 2.5-4.7-4.7"/></svg>
-        </button>
+      <form id="searchForm" autocomplete="off" role="search">
+        <button type="button" id="engineBtn" class="engine-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="engineMenu"></button>
+        <span id="scopeChip" class="scope-chip hidden"></span>
+        <textarea id="searchInput" rows="1" spellcheck="false" data-i18n-ph="search.ph" placeholder="搜尋…"
+                  role="combobox" aria-autocomplete="list" aria-controls="suggestList" aria-expanded="false"></textarea>
+        <div class="sb-tools">
+          <button type="button" id="searchClear" class="sb-icon hidden" data-i18n-title="search.clear">✕</button>
+          <button type="button" id="voiceBtn" class="sb-icon hidden" aria-pressed="false" data-i18n-title="search.voice">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Zm-6.5 8.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
+          </button>
+          <a id="lensBtn" class="sb-icon hidden" href="https://lens.google.com/" data-i18n-title="search.lens">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 9V7a3 3 0 0 1 3-3h2M15 4h2a3 3 0 0 1 3 3v2M20 15v2a3 3 0 0 1-3 3h-2M9 20H7a3 3 0 0 1-3-3v-2"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          </a>
+          <button type="button" id="aiBtn" class="ai-pill" aria-pressed="false" data-i18n-title="search.ai"><span class="ai-spark" aria-hidden="true">✦</span>AI</button>
+          <button type="submit" class="search-go" data-i18n-title="search.go">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Zm10 2.5-4.7-4.7"/></svg>
+          </button>
+        </div>
       </form>
-      <ul id="engineMenu" class="engine-menu glass hidden"></ul>
-      <ul id="suggestList" class="suggest-list glass hidden"></ul>
     </div>
+    <!-- 彈出層放在 .w-inner 外面:不在另一層 backdrop-filter 裡面,模糊才取得到桌布 -->
+    <ul id="engineMenu" class="engine-menu glass hidden" role="menu"></ul>
+    <ul id="suggestList" class="suggest-list glass hidden" role="listbox"></ul>
   </section>
 
   <section class="widget" id="w-dock" data-w="dock" style="--delay:.26s">
@@ -132,12 +154,12 @@
       <button class="drag-handle" data-i18n-title="ui.drag">⠿</button>
       <div class="w-title" data-i18n="w.pomo">番茄鐘</div>
       <div class="pomo-ring-wrap">
-        <svg viewBox="0 0 120 120" class="pomo-svg">
+        <svg viewBox="0 0 120 120" class="pomo-svg" aria-hidden="true">
           <circle class="ring-bg" cx="60" cy="60" r="52"/>
           <circle id="pomoRing" class="ring-fg" cx="60" cy="60" r="52"/>
         </svg>
         <div class="pomo-center">
-          <div id="pomoTime">25:00</div>
+          <div id="pomoTime" role="timer">25:00</div>
           <div id="pomoPhase" data-i18n="pomo.work">工作</div>
         </div>
       </div>
@@ -155,15 +177,15 @@
 </main>
 
 <!-- 設定按鈕 -->
-<button id="settingsBtn" class="glass fab" data-i18n-title="settings.title">
-  <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm7.4-2.6c.05-.3.08-.6.08-.9s-.03-.6-.08-.9l2-1.6a.5.5 0 0 0 .12-.64l-1.9-3.3a.5.5 0 0 0-.6-.22l-2.4.96a7.3 7.3 0 0 0-1.55-.9l-.36-2.54a.5.5 0 0 0-.5-.43h-3.8a.5.5 0 0 0-.5.43l-.36 2.54c-.56.23-1.08.53-1.56.9l-2.4-.96a.5.5 0 0 0-.6.22l-1.9 3.3a.5.5 0 0 0 .13.64l2 1.6c-.05.3-.08.6-.08.9s.03.6.08.9l-2 1.6a.5.5 0 0 0-.12.64l1.9 3.3c.13.22.39.31.6.22l2.4-.96c.47.37 1 .67 1.55.9l.36 2.54c.04.25.25.43.5.43h3.8c.25 0 .46-.18.5-.43l.36-2.54c.56-.23 1.08-.53 1.55-.9l2.4.96c.22.09.48 0 .6-.22l1.9-3.3a.5.5 0 0 0-.12-.64l-2-1.6Z"/></svg>
+<button id="settingsBtn" class="glass fab" data-i18n-title="settings.title" aria-expanded="false" aria-controls="settingsPanel">
+  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm7.4-2.6c.05-.3.08-.6.08-.9s-.03-.6-.08-.9l2-1.6a.5.5 0 0 0 .12-.64l-1.9-3.3a.5.5 0 0 0-.6-.22l-2.4.96a7.3 7.3 0 0 0-1.55-.9l-.36-2.54a.5.5 0 0 0-.5-.43h-3.8a.5.5 0 0 0-.5.43l-.36 2.54c-.56.23-1.08.53-1.56.9l-2.4-.96a.5.5 0 0 0-.6.22l-1.9 3.3a.5.5 0 0 0 .13.64l2 1.6c-.05.3-.08.6-.08.9s.03.6.08.9l-2 1.6a.5.5 0 0 0-.12.64l1.9 3.3c.13.22.39.31.6.22l2.4-.96c.47.37 1 .67 1.55.9l.36 2.54c.04.25.25.43.5.43h3.8c.25 0 .46-.18.5-.43l.36-2.54c.56-.23 1.08-.53 1.55-.9l2.4.96c.22.09.48 0 .6-.22l1.9-3.3a.5.5 0 0 0-.12-.64l-2-1.6Z"/></svg>
 </button>
 
 <!-- 設定面板 -->
-<aside id="settingsPanel" class="glass hidden">
+<aside id="settingsPanel" class="glass hidden" aria-labelledby="spTitle">
   <header class="sp-head">
-    <h2 data-i18n="settings.title">設定</h2>
-    <button id="settingsClose" class="sp-close" aria-label="Close">✕</button>
+    <h2 id="spTitle" data-i18n="settings.title">設定</h2>
+    <button id="settingsClose" class="sp-close" data-i18n-title="ui.close">✕</button>
   </header>
   <div class="sp-body">
 
@@ -172,7 +194,7 @@
       <div class="sp-row">
         <label class="file-btn">
           <input id="wpUpload" type="file" accept="image/*,video/mp4,video/webm" hidden>
-          <span data-i18n="wp.upload">上傳圖片或影片</span>
+          <span id="wpUploadLabel" data-i18n="wp.upload">上傳圖片或影片</span>
         </label>
       </div>
       <div class="sp-label" data-i18n="wp.presets">內建預設</div>
@@ -181,75 +203,135 @@
       <div id="libGrid" class="thumb-grid"></div>
       <div class="sp-row toggle-row">
         <span data-i18n="wp.slideshow">桌布輪播</span>
-        <input id="ssOn" type="checkbox" class="toggle">
+        <input id="ssOn" type="checkbox" class="toggle" data-i18n-title="wp.slideshow">
       </div>
-      <div class="sp-row" id="ssConf">
-        <select id="ssMode">
-          <option value="newtab" data-i18n="wp.mode.newtab">每次開新分頁換</option>
-          <option value="interval" data-i18n="wp.mode.interval">定時輪換</option>
-        </select>
-        <span class="inline-num"><input id="ssMinutes" type="number" min="1" max="720" value="10"> <span data-i18n="wp.minutes">分鐘</span></span>
-      </div>
+      <div class="sp-sub" data-dep="ssOn"><div class="sp-sub-in">
+        <div class="sp-row sub">
+          <select id="ssMode" data-i18n-title="wp.slideshow">
+            <option value="newtab" data-i18n="wp.mode.newtab">每次開新分頁換</option>
+            <option value="interval" data-i18n="wp.mode.interval">定時輪換</option>
+          </select>
+          <div class="sp-sub inline" data-dep="ssMode" data-dep-val="interval"><div class="sp-sub-in">
+            <span class="inline-num"><input id="ssMinutes" type="number" min="1" max="720" value="10" data-i18n-title="wp.minutes"> <span data-i18n="wp.minutes">分鐘</span></span>
+          </div></div>
+        </div>
+      </div></div>
       <div class="sp-row slider-row">
         <span data-i18n="wp.dim">背景暗度</span>
-        <input id="dimSlider" type="range" min="0" max="70" value="18">
+        <input id="dimSlider" type="range" min="0" max="70" value="18" data-i18n-title="wp.dim">
+        <output class="rv" data-for="dimSlider"></output>
       </div>
     </details>
 
     <details open>
       <summary data-i18n="sec.glass">玻璃效果</summary>
-      <div class="sp-row slider-row"><span data-i18n="glass.blur">模糊</span><input id="blurSlider" type="range" min="0" max="40" value="18"></div>
-      <div class="sp-row slider-row"><span data-i18n="glass.opacity">不透明度</span><input id="opacitySlider" type="range" min="2" max="45" value="14"></div>
-      <div class="sp-row slider-row"><span data-i18n="glass.refract">折射強度</span><input id="refractSlider" type="range" min="0" max="140" value="60"></div>
-      <div class="sp-row toggle-row"><span data-i18n="glass.edge">邊緣高光</span><input id="edgeToggle" type="checkbox" class="toggle" checked></div>
-      <div class="sp-row toggle-row"><span data-i18n="glass.parallax">滑鼠視差</span><input id="parallaxToggle" type="checkbox" class="toggle" checked></div>
-      <div class="sp-row toggle-row"><span data-i18n="glass.entrance">入場動畫</span><input id="entranceToggle" type="checkbox" class="toggle" checked></div>
+      <div class="sp-row slider-row"><span data-i18n="glass.blur">模糊</span><input id="blurSlider" type="range" min="0" max="40" value="18" data-i18n-title="glass.blur"><output class="rv" data-for="blurSlider"></output></div>
+      <div class="sp-row slider-row"><span data-i18n="glass.opacity">不透明度</span><input id="opacitySlider" type="range" min="2" max="45" value="14" data-i18n-title="glass.opacity"><output class="rv" data-for="opacitySlider"></output></div>
+      <div class="sp-row slider-row"><span data-i18n="glass.refract">折射強度</span><input id="refractSlider" type="range" min="0" max="140" value="60" data-i18n-title="glass.refract"><output class="rv" data-for="refractSlider"></output></div>
+      <div class="sp-row">
+        <span data-i18n="glass.engine">折射引擎</span>
+        <select id="refractEngine" data-i18n-title="glass.engine">
+          <option value="lens" data-i18n="glass.engine.lens">液態透鏡</option>
+          <option value="noise" data-i18n="glass.engine.noise">經典波紋</option>
+        </select>
+      </div>
+      <div class="sp-row toggle-row"><span data-i18n="glass.edge">邊緣高光</span><input id="edgeToggle" type="checkbox" class="toggle" checked data-i18n-title="glass.edge"></div>
+      <div class="sp-row toggle-row"><span data-i18n="glass.parallax">滑鼠視差</span><input id="parallaxToggle" type="checkbox" class="toggle" checked data-i18n-title="glass.parallax"></div>
+      <div class="sp-row toggle-row"><span data-i18n="glass.entrance">入場動畫</span><input id="entranceToggle" type="checkbox" class="toggle" checked data-i18n-title="glass.entrance"></div>
     </details>
 
     <details open>
       <summary data-i18n="sec.theme">主題色</summary>
-      <div class="sp-row toggle-row"><span data-i18n="theme.auto">自動取色</span><input id="autoColorToggle" type="checkbox" class="toggle" checked></div>
-      <div class="sp-row toggle-row"><span data-i18n="theme.accent">主題色</span><input id="accentPicker" type="color" value="#7ab8ff"></div>
+      <div class="sp-row toggle-row"><span data-i18n="theme.auto">自動取色</span><input id="autoColorToggle" type="checkbox" class="toggle" checked data-i18n-title="theme.auto"></div>
+      <div class="sp-row toggle-row"><span data-i18n="theme.accent">主題色</span><input id="accentPicker" type="color" value="#7ab8ff" data-i18n-title="theme.accent"></div>
     </details>
 
     <details open>
       <summary data-i18n="sec.widgets">元件</summary>
-      <div class="sp-row toggle-row"><span data-i18n="w.clock">時鐘</span><input id="tglClock" type="checkbox" class="toggle" checked></div>
-      <div class="sp-row toggle-row sub"><span data-i18n="w.seconds">顯示秒數</span><input id="tglSeconds" type="checkbox" class="toggle"></div>
-      <div class="sp-row toggle-row sub"><span data-i18n="w.h24">24 小時制</span><input id="tglH24" type="checkbox" class="toggle" checked></div>
-      <div class="sp-row toggle-row sub"><span data-i18n="w.lunar">農曆</span><input id="tglLunar" type="checkbox" class="toggle" checked></div>
-      <div class="sp-label sub-label" data-i18n="w.clockParts">時鐘組合(可複選堆疊)</div>
-      <div class="sp-row toggle-row sub"><span data-i18n="clock.digital">數位</span><input id="tglCkDigital" type="checkbox" class="toggle" checked></div>
-      <div class="sp-row toggle-row sub"><span data-i18n="clock.minimal">極簡</span><input id="tglCkMini" type="checkbox" class="toggle"></div>
-      <div class="sp-row toggle-row sub"><span data-i18n="clock.flip">翻頁</span><input id="tglCkFlip" type="checkbox" class="toggle"></div>
-      <div class="sp-row toggle-row sub"><span data-i18n="clock.analog">指針</span><input id="tglCkAnalog" type="checkbox" class="toggle"></div>
-      <div class="sp-row slider-row sub"><span data-i18n="w.clockSize">時鐘大小</span><input id="clockSizeSlider" type="range" min="50" max="130" value="100"></div>
-      <div class="sp-row toggle-row sub"><span data-i18n="w.clockCard">玻璃卡片</span><input id="tglClockCard" type="checkbox" class="toggle" checked></div>
-      <div class="sp-row toggle-row sub"><span data-i18n="w.dateLine">日期</span><input id="tglDate" type="checkbox" class="toggle" checked></div>
-      <div class="sp-row toggle-row"><span data-i18n="w.clock2">翻頁小時鐘(獨立)</span><input id="tglClock2" type="checkbox" class="toggle"></div>
-      <div class="sp-row slider-row sub"><span data-i18n="w.clockSize">時鐘大小</span><input id="clock2Size" type="range" min="50" max="140" value="100"></div>
-      <div class="sp-row toggle-row sub"><span data-i18n="w.clockCard">玻璃卡片</span><input id="tglClock2Card" type="checkbox" class="toggle" checked></div>
-      <div class="sp-row toggle-row"><span data-i18n="w.greeting">問候語</span><input id="tglGreeting" type="checkbox" class="toggle" checked></div>
-      <div class="sp-row sub"><span data-i18n="w.name">你的名字</span><input id="nameInput" type="text" maxlength="20"></div>
-      <div class="sp-row toggle-row"><span data-i18n="w.search">搜尋列</span><input id="tglSearch" type="checkbox" class="toggle" checked></div>
-      <div class="sp-row toggle-row sub"><span data-i18n="w.history">歷史建議</span><input id="tglHistory" type="checkbox" class="toggle" checked></div>
-      <div class="sp-row sub"><button id="clearHistoryBtn" class="mini-btn" data-i18n="w.clearHistory">清除搜尋紀錄</button></div>
-      <div class="sp-row toggle-row"><span data-i18n="w.dock">捷徑 Dock</span><input id="tglDock" type="checkbox" class="toggle" checked></div>
-      <div class="sp-row toggle-row"><span data-i18n="w.notes">快速筆記</span><input id="tglNotes" type="checkbox" class="toggle"></div>
-      <div class="sp-row toggle-row"><span data-i18n="w.pomo">番茄鐘</span><input id="tglPomo" type="checkbox" class="toggle"></div>
-      <div class="sp-row toggle-row"><span data-i18n="w.weather">天氣</span><input id="tglWeather" type="checkbox" class="toggle"></div>
-      <div class="sp-row sub"><input id="weatherCity" type="text" data-i18n-ph="wx.cityPh" placeholder="城市(留空=自動定位)" style="width:100%"></div>
+
+      <div class="sp-row toggle-row"><span data-i18n="w.clock">時鐘</span><input id="tglClock" type="checkbox" class="toggle" checked data-i18n-title="w.clock"></div>
+      <!-- 秒數 / 24 小時制同時影響翻頁小時鐘,任一時鐘開著就顯示 -->
+      <div class="sp-sub" data-dep="tglClock tglClock2"><div class="sp-sub-in">
+        <div class="sp-row toggle-row sub"><span data-i18n="w.seconds">顯示秒數</span><input id="tglSeconds" type="checkbox" class="toggle" data-i18n-title="w.seconds"></div>
+        <div class="sp-row toggle-row sub"><span data-i18n="w.h24">24 小時制</span><input id="tglH24" type="checkbox" class="toggle" checked data-i18n-title="w.h24"></div>
+      </div></div>
+      <div class="sp-sub" data-dep="tglClock"><div class="sp-sub-in">
+        <div class="sp-row toggle-row sub"><span data-i18n="w.lunar">農曆</span><input id="tglLunar" type="checkbox" class="toggle" checked data-i18n-title="w.lunar"></div>
+        <div class="sp-label sub-label" data-i18n="w.clockParts">時鐘組合(可複選堆疊)</div>
+        <div class="sp-row toggle-row sub"><span data-i18n="clock.digital">數位</span><input id="tglCkDigital" type="checkbox" class="toggle" checked data-i18n-title="clock.digital"></div>
+        <div class="sp-row toggle-row sub"><span data-i18n="clock.minimal">極簡</span><input id="tglCkMini" type="checkbox" class="toggle" data-i18n-title="clock.minimal"></div>
+        <div class="sp-row toggle-row sub"><span data-i18n="clock.flip">翻頁</span><input id="tglCkFlip" type="checkbox" class="toggle" data-i18n-title="clock.flip"></div>
+        <div class="sp-row toggle-row sub"><span data-i18n="clock.analog">指針</span><input id="tglCkAnalog" type="checkbox" class="toggle" data-i18n-title="clock.analog"></div>
+        <div class="sp-row slider-row sub"><span data-i18n="w.clockSize">時鐘大小</span><input id="clockSizeSlider" type="range" min="50" max="130" value="100" data-i18n-title="w.clockSize"><output class="rv" data-for="clockSizeSlider"></output></div>
+        <div class="sp-row toggle-row sub"><span data-i18n="w.clockCard">玻璃卡片</span><input id="tglClockCard" type="checkbox" class="toggle" checked data-i18n-title="w.clockCard"></div>
+        <div class="sp-row toggle-row sub"><span data-i18n="w.dateLine">日期</span><input id="tglDate" type="checkbox" class="toggle" checked data-i18n-title="w.dateLine"></div>
+      </div></div>
+
+      <div class="sp-row toggle-row"><span data-i18n="w.clock2">翻頁小時鐘(獨立)</span><input id="tglClock2" type="checkbox" class="toggle" data-i18n-title="w.clock2"></div>
+      <div class="sp-sub" data-dep="tglClock2"><div class="sp-sub-in">
+        <div class="sp-row slider-row sub"><span data-i18n="w.clockSize">時鐘大小</span><input id="clock2Size" type="range" min="50" max="140" value="100" data-i18n-title="w.clockSize"><output class="rv" data-for="clock2Size"></output></div>
+        <div class="sp-row toggle-row sub"><span data-i18n="w.clockCard">玻璃卡片</span><input id="tglClock2Card" type="checkbox" class="toggle" checked data-i18n-title="w.clockCard"></div>
+      </div></div>
+
+      <div class="sp-row toggle-row"><span data-i18n="w.greeting">問候語</span><input id="tglGreeting" type="checkbox" class="toggle" checked data-i18n-title="w.greeting"></div>
+      <div class="sp-sub" data-dep="tglGreeting"><div class="sp-sub-in">
+        <div class="sp-row sub"><span data-i18n="w.name">你的名字</span><input id="nameInput" type="text" maxlength="20" data-i18n-title="w.name"></div>
+      </div></div>
+
+      <div class="sp-row toggle-row"><span data-i18n="w.search">搜尋列</span><input id="tglSearch" type="checkbox" class="toggle" checked data-i18n-title="w.search"></div>
+      <div class="sp-sub" data-dep="tglSearch"><div class="sp-sub-in">
+        <div class="sp-row toggle-row sub"><span data-i18n="w.history">歷史建議</span><input id="tglHistory" type="checkbox" class="toggle" checked data-i18n-title="w.history"></div>
+        <div class="sp-row sub"><button id="clearHistoryBtn" class="mini-btn" data-i18n="w.clearHistory">清除搜尋紀錄</button></div>
+        <div class="sp-row toggle-row sub"><span data-i18n="set.aiBtn">AI 模式按鈕</span><input id="tglAiBtn" type="checkbox" class="toggle" checked data-i18n-title="set.aiBtn"></div>
+        <div class="sp-row sub"><span data-i18n="set.aiEngine">AI 模式引擎</span><select id="aiEngineSelect" data-i18n-title="set.aiEngine"></select></div>
+        <div class="sp-row toggle-row sub"><span data-i18n="set.lensBtn">Google 智慧鏡頭按鈕</span><input id="tglLens" type="checkbox" class="toggle" data-i18n-title="set.lensBtn"></div>
+        <div class="sp-row toggle-row sub"><span><span data-i18n="set.voiceBtn">語音搜尋按鈕</span> <small id="voiceNA" class="na hidden" data-i18n="set.voiceNA">此瀏覽器不支援</small></span><input id="tglVoice" type="checkbox" class="toggle" data-i18n-title="set.voiceBtn"></div>
+        <div class="sp-label sub-label" data-i18n="set.customEngines">自訂搜尋引擎</div>
+        <ul id="customEngineList" class="ce-list sub"></ul>
+        <form id="ceForm" class="ce-form sub" novalidate autocomplete="off">
+          <input id="ceName" type="text" maxlength="30" data-i18n-ph="set.ceName" data-i18n-title="set.ceName" placeholder="名稱">
+          <input id="ceUrl" type="text" maxlength="1000" data-i18n-ph="set.ceUrl" data-i18n-title="set.ceUrl" placeholder="https://example.com/search?q=%s">
+          <div class="ce-row">
+            <input id="ceKw" type="text" maxlength="13" data-i18n-ph="set.ceKw" data-i18n-title="set.ceKw" placeholder="前綴(選填)">
+            <button type="submit" class="mini-btn" data-i18n="set.ceAdd">新增引擎</button>
+          </div>
+          <div id="ceErr" class="field-err hidden" role="alert"></div>
+        </form>
+        <p class="sp-hint sub" data-i18n="set.prefixHint"></p>
+      </div></div>
+
+      <div class="sp-row toggle-row"><span data-i18n="w.dock">捷徑 Dock</span><input id="tglDock" type="checkbox" class="toggle" checked data-i18n-title="w.dock"></div>
+      <div class="sp-row toggle-row"><span data-i18n="w.notes">快速筆記</span><input id="tglNotes" type="checkbox" class="toggle" data-i18n-title="w.notes"></div>
+      <div class="sp-row toggle-row"><span data-i18n="w.pomo">番茄鐘</span><input id="tglPomo" type="checkbox" class="toggle" data-i18n-title="w.pomo"></div>
+
+      <div class="sp-row toggle-row"><span data-i18n="w.weather">天氣</span><input id="tglWeather" type="checkbox" class="toggle" data-i18n-title="w.weather"></div>
+      <div class="sp-sub" data-dep="tglWeather"><div class="sp-sub-in">
+        <div class="sp-row sub">
+          <input id="weatherCity" type="text" maxlength="80" class="grow" data-i18n-ph="wx.cityPh" data-i18n-title="wx.cityPh" placeholder="城市(留空=自動定位)">
+          <button id="relocateBtn" class="mini-btn" data-i18n="wx.relocate">重新定位</button>
+        </div>
+        <div id="weatherCityErr" class="field-err sub hidden" role="alert"></div>
+        <div class="sp-row sub">
+          <span data-i18n="wx.unit">溫度單位</span>
+          <select id="wxUnit" data-i18n-title="wx.unit">
+            <option value="c">°C</option>
+            <option value="f">°F</option>
+          </select>
+        </div>
+      </div></div>
     </details>
 
     <details>
       <summary data-i18n="sec.backup">備份</summary>
-      <div class="sp-row">
-        <button id="exportBtn" class="mini-btn" data-i18n="backup.export">匯出設定</button>
-        <label class="mini-btn" style="cursor:pointer">
-          <input id="importFile" type="file" accept="application/json" hidden>
+      <div class="sp-row wrap">
+        <button id="exportThemeBtn" class="mini-btn" data-i18n="backup.exportTheme">匯出外觀與版面</button>
+        <button id="exportFullBtn" class="mini-btn" data-i18n="backup.exportFull">完整備份</button>
+        <label class="mini-btn file-label">
+          <input id="importFile" type="file" accept="application/json,.json" hidden>
           <span data-i18n="backup.import">匯入設定</span>
         </label>
       </div>
+      <p class="sp-hint" data-i18n="backup.themeHint"></p>
     </details>
 
     <details>
@@ -260,7 +342,7 @@
     <details>
       <summary data-i18n="sec.lang">語言</summary>
       <div class="sp-row">
-        <select id="langSelect">
+        <select id="langSelect" data-i18n-title="sec.lang">
           <option value="zh_TW">繁體中文</option>
           <option value="zh_CN">简体中文</option>
           <option value="ja">日本語</option>
@@ -280,23 +362,43 @@
   </div>
 </aside>
 
-<!-- Dock 新增/編輯 Modal -->
+<!-- Dock 新增/編輯 Modal(<form>:任一欄位按 Enter 直接送出) -->
 <div id="modalBackdrop" class="modal-backdrop hidden">
-  <div class="modal glass">
+  <form id="modalForm" class="modal glass" novalidate autocomplete="off" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <h3 id="modalTitle" data-i18n="dock.add">新增捷徑</h3>
     <div id="suggestWrap">
       <div class="sp-label" data-i18n="dock.suggest">常用服務(點一下直接加入)</div>
       <div id="suggestGrid" class="sug-grid"></div>
     </div>
     <label><span data-i18n="dock.title">名稱</span><input id="modalName" type="text" maxlength="30"></label>
-    <label><span data-i18n="dock.url">網址</span><input id="modalUrl" type="text" placeholder="https://"></label>
-    <div id="modalErr" class="modal-err hidden"></div>
-    <div class="modal-btns">
-      <button id="modalCancel" class="mini-btn" data-i18n="cancel">取消</button>
-      <button id="modalOk" class="mini-btn primary" data-i18n="ok">確定</button>
+    <label><span data-i18n="dock.url">網址</span><input id="modalUrl" type="text" placeholder="https://" inputmode="url"></label>
+    <div class="modal-field">
+      <span class="field-label" data-i18n="dock.icon">圖示(選填)</span>
+      <div class="icon-row">
+        <span id="modalIconPreview" class="icon-prev" aria-hidden="true"></span>
+        <input id="modalIcon" type="text" maxlength="16" data-i18n-ph="dock.iconPh" data-i18n-title="dock.icon" placeholder="🚀">
+        <label class="mini-btn file-label">
+          <input id="modalIconFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+          <span data-i18n="dock.iconPick">選擇圖片</span>
+        </label>
+        <button type="button" id="modalIconClear" class="mini-btn" data-i18n="dock.iconAuto">自動</button>
+      </div>
     </div>
-  </div>
+    <div id="modalErr" class="modal-err hidden" role="alert"></div>
+    <div class="modal-btns">
+      <button type="button" id="modalCancel" class="mini-btn" data-i18n="cancel">取消</button>
+      <button type="submit" id="modalOk" class="mini-btn primary" data-i18n="ok">確定</button>
+    </div>
+  </form>
 </div>
+
+<!-- 拖放桌布提示 -->
+<div id="dropMask" class="drop-mask" aria-hidden="true">
+  <div class="drop-card glass"><span class="drop-ico">⤓</span><span id="dropMaskText"></span></div>
+</div>
+
+<!-- 小提示 -->
+<div id="toast" class="toast glass" role="status" aria-live="polite"></div>
 
 <script type="module" src="js/app.js"></script>
 </body>
